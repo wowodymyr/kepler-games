@@ -66,6 +66,40 @@ enum Wine {
 		}
 	}
 
+	// MARK: Display and keyboard
+
+	/// What the prefix's Mac driver settings should be, as written to its stamp file.
+	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl)" }
+	static var macDriverStamp: String { Paths.prefix + "/.kepler-mac-driver" }
+	static var macDriverIsCurrent: Bool { (try? String(contentsOfFile: macDriverStamp, encoding: .utf8)) == macDriverWanted }
+
+	/// Retina mode with 192 DPI (so Steam and other DPI-aware programs are sharp at 200%), and ⌘ as Ctrl.
+	/// Wine reads these when a process starts: programs already running keep the old values.
+	static func applyMacDriverSettings(log: String) async throws {
+		let yn = { (on: Bool) in on ? "y" : "n" }
+		let dpi = Config.retina ? "000000c0" : "00000060"
+		let reg = """
+		Windows Registry Editor Version 5.00
+
+		[HKEY_CURRENT_USER\\Software\\Wine\\Mac Driver]
+		"RetinaMode"="\(yn(Config.retina))"
+		"LeftCommandIsCtrl"="\(yn(Config.commandIsCtrl))"
+		"RightCommandIsCtrl"="\(yn(Config.commandIsCtrl))"
+
+		[HKEY_CURRENT_USER\\Control Panel\\Desktop]
+		"LogPixels"=dword:\(dpi)
+
+		[HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Hardware Profiles\\Current\\Software\\Fonts]
+		"LogPixels"=dword:\(dpi)
+
+		"""
+		let file = Paths.support + "/mac-driver.reg"
+		try reg.write(toFile: file, atomically: true, encoding: .utf8)
+		let status = await run(["regedit", "/S", file], log: log)
+		guard status == 0 else { throw SetupError("regedit failed (exit status \(status)).") }
+		try macDriverWanted.write(toFile: macDriverStamp, atomically: true, encoding: .utf8)
+	}
+
 	// MARK: Steam web helper
 
 	/// Steam's web helper is Chromium; under winemac its out-of-process GPU compositor leaves the

@@ -117,6 +117,15 @@ final class Store: ObservableObject {
 		catch { status = "Could not update DXVK: \(error.localizedDescription)" }
 	}
 
+	/// Brings the prefix's Retina and keyboard settings in line with the app's (new prefix, app update, toggles).
+	func refreshMacDriverIfNeeded() {
+		guard Config.isSetUp, !Wine.macDriverIsCurrent else { return }
+		Task {
+			do { try await Wine.applyMacDriverSettings(log: Paths.logs + "/settings.log") }
+			catch { status = "Could not change the display settings: \(error.localizedDescription)" }
+		}
+	}
+
 	// Steam library import
 
 	func importSteamGames(announce: Bool = true) {

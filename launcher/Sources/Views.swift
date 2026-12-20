@@ -19,7 +19,7 @@ struct KeplerGamesApp: App {
 			}
 			.frame(minWidth: 680, minHeight: 480)
 			.onAppear {
-				if !Config.isSetUp { setup.start() } else { store.refreshDXVKIfNeeded() }
+				if !Config.isSetUp { setup.start() } else { store.refreshDXVKIfNeeded(); store.refreshMacDriverIfNeeded() }
 			}
 		}
 		.commands {
@@ -38,6 +38,8 @@ struct AppSettingsView: View {
 	@EnvironmentObject var store: Store
 	@EnvironmentObject var setup: SetupModel
 	@State private var reaper = Wine.reaperInstalled
+	@State private var retina = Config.retina
+	@State private var commandIsCtrl = Config.commandIsCtrl
 	@State private var message = ""
 
 	var body: some View {
@@ -48,6 +50,17 @@ struct AppSettingsView: View {
 					Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: Paths.prefix)]) }
 					Button("Change…") { setup.start() }
 				}
+			}
+			Section {
+				Toggle("Retina resolution", isOn: $retina)
+					.onChange(of: retina) { on in Config.retina = on; applyDisplay() }
+				Toggle("⌘ works as Ctrl (⌘C, ⌘V, ⌘A)", isOn: $commandIsCtrl)
+					.onChange(of: commandIsCtrl) { on in Config.commandIsCtrl = on; applyDisplay() }
+			} header: {
+				Text("Display and keyboard")
+			} footer: {
+				Text("Retina: Windows programs see the display's full resolution and use 200% scaling, so Steam is sharp and games can pick higher resolutions. Changes apply to programs started after Quit All.")
+					.font(.caption).foregroundStyle(.secondary)
 			}
 			Section("Maintenance") {
 				Toggle("Stop Wine automatically when only background processes are left", isOn: $reaper)
@@ -64,6 +77,16 @@ struct AppSettingsView: View {
 		.groupedFormStyle()
 		.padding(10)
 		.frame(width: 520)
+	}
+
+	private func applyDisplay() {
+		guard Config.isSetUp else { return }
+		Task {
+			do {
+				try await Wine.applyMacDriverSettings(log: Paths.logs + "/settings.log")
+				message = store.running.isEmpty && !store.steamRunning ? "Display and keyboard settings saved." : "Saved. Quit All and start the programs again to use them."
+			} catch { message = error.localizedDescription }
+		}
 	}
 }
 

@@ -79,7 +79,8 @@ final class SetupModel: ObservableObject {
 		running = true
 		let creating = mode == .create
 		tasks = [SetupTask(id: "prefix", title: creating ? "Create the Wine prefix" : "Update the Wine prefix"),
-				 SetupTask(id: "dxvk", title: "Install DXVK \(Wine.bundledDXVKVersion)")]
+				 SetupTask(id: "dxvk", title: "Install DXVK \(Wine.bundledDXVKVersion)"),
+				 SetupTask(id: "display", title: "Set up Retina display and keyboard")]
 		if installSteam && !steamInstalled {
 			tasks.append(SetupTask(id: "steam-dl", title: "Download Steam"))
 			tasks.append(SetupTask(id: "steam", title: "Install Steam"))
@@ -109,6 +110,10 @@ final class SetupModel: ObservableObject {
 				try await run("dxvk") {
 					try Wine.installDXVK()
 					await Wine.setDXVKOverrides(log: self.log)
+					await Wine.waitForServer(log: self.log)
+				}
+				try await run("display") {
+					try await Wine.applyMacDriverSettings(log: self.log)
 					await Wine.waitForServer(log: self.log)
 				}
 				let installer = Paths.support + "/SteamSetup.exe"

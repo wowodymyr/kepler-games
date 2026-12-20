@@ -53,6 +53,18 @@ enum Config {
 		set { d.set(newValue, forKey: "prefixPath") }
 	}
 
+	/// Windows programs get the display's full Retina resolution and 200% scaling (prefix-wide in Wine).
+	static var retina: Bool {
+		get { d.object(forKey: "retina") as? Bool ?? true }
+		set { d.set(newValue, forKey: "retina") }
+	}
+
+	/// ⌘ reaches Windows programs as Ctrl, so ⌘C/⌘V copy and paste; Option stays Alt.
+	static var commandIsCtrl: Bool {
+		get { d.object(forKey: "commandIsCtrl") as? Bool ?? true }
+		set { d.set(newValue, forKey: "commandIsCtrl") }
+	}
+
 	/// True once the setup assistant has finished for the current prefix.
 	static var isSetUp: Bool {
 		get { d.bool(forKey: "setupDone") && Paths.isPrefix(Paths.prefix) }
