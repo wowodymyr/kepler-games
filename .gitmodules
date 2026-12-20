@@ -1,0 +1,13 @@
+[submodule "external/kepler-wine"]
+	path = external/kepler-wine
+	url = https://github.com/wowodymyr/kepler-wine.git
+	branch = kepler
+	shallow = true
+[submodule "external/kepler-moltenvk"]
+	path = external/kepler-moltenvk
+	url = https://github.com/wowodymyr/kepler-moltenvk.git
+	branch = kepler
+[submodule "external/kepler-dxvk"]
+	path = external/kepler-dxvk
+	url = https://github.com/wowodymyr/kepler-dxvk.git
+	branch = kepler

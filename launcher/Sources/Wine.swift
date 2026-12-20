@@ -1,0 +1,129 @@
+// Wine environment and prefix maintenance: DXVK, the Steam web helper wrapper, the idle-Wine reaper.
+
+import Foundation
+
+enum Wine {
+	/// Environment shared by every Wine process of the prefix.
+	static func baseEnvironment() -> [String: String] {
+		var env = ProcessInfo.processInfo.environment
+		env["PATH"] = Paths.wineBin + ":/usr/bin:/bin:/usr/sbin:/sbin"
+		env["DYLD_FALLBACK_LIBRARY_PATH"] = Paths.dyldFallback
+		env["WINEPREFIX"] = Paths.prefix
+		env["WINEDEBUG"] = "-all"
+		env["WINEDLLOVERRIDES"] = "mscoree,mshtml=;winemenubuilder.exe=d;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b"
+		env["VK_DRIVER_FILES"] = Paths.icd
+		// msync is always on: every process on the prefix's wineserver must agree on it.
+		env["WINEMSYNC"] = "1"
+		return env
+	}
+
+	static func run(_ args: [String], cwd: String? = nil, extraEnv: [String: String] = [:], log: String) async -> Int32 {
+		var env = baseEnvironment()
+		for (k, v) in extraEnv { env[k] = v }
+		return await Shell.run(Paths.wine, args, cwd: cwd, env: env, log: log)
+	}
+
+	/// Waits until every process of the prefix has exited.
+	static func waitForServer(log: String) async {
+		_ = await Shell.run(Paths.wineserver, ["-w"], env: baseEnvironment(), log: log)
+	}
+
+	static func killServer() {
+		try? Shell.spawn(Paths.wineserver, ["-k"], cwd: Paths.support, env: baseEnvironment(), log: Paths.logs + "/wineserver.log")
+	}
+
+	// MARK: DXVK
+
+	static let dxvkDLLs = ["d3d8", "d3d9", "d3d10core", "d3d11", "dxgi"]
+	static var bundledDXVKVersion: String {
+		(try? String(contentsOfFile: Paths.dxvk + "/version", encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "unknown"
+	}
+	static var dxvkStamp: String { Paths.prefix + "/.kepler-dxvk-version" }
+	static var dxvkIsCurrent: Bool {
+		(try? String(contentsOfFile: dxvkStamp, encoding: .utf8)) == bundledDXVKVersion
+	}
+
+	/// Copies the bundled DXVK into the prefix: 64-bit DLLs to system32, 32-bit DLLs to syswow64.
+	static func installDXVK() throws {
+		let fm = FileManager.default
+		let win = Paths.driveC + "/windows"
+		for (arch, dir) in [("x64", "system32"), ("x32", "syswow64")] {
+			for dll in dxvkDLLs {
+				let src = Paths.dxvk + "/\(arch)/\(dll).dll"
+				let dst = win + "/\(dir)/\(dll).dll"
+				guard fm.fileExists(atPath: src) else { continue }
+				try? fm.removeItem(atPath: dst)
+				try fm.copyItem(atPath: src, toPath: dst)
+			}
+		}
+		try bundledDXVKVersion.write(toFile: dxvkStamp, atomically: true, encoding: .utf8)
+	}
+
+	/// Makes DXVK's DLLs win over Wine's builtin ones for the whole prefix.
+	static func setDXVKOverrides(log: String) async {
+		for dll in dxvkDLLs {
+			_ = await run(["reg", "add", "HKCU\\Software\\Wine\\DllOverrides", "/v", dll, "/d", "native,builtin", "/f"], log: log)
+		}
+	}
+
+	// MARK: Steam web helper
+
+	/// Steam's web helper is Chromium; under winemac its out-of-process GPU compositor leaves the
+	/// Steam window black. The wrapper starts the real helper with in-process GPU flags.
+	/// Steam updates replace steamwebhelper.exe, so this runs before every Steam start.
+	static func installWebhelperWrapper() {
+		let fm = FileManager.default
+		let cef = Paths.steamDir + "/bin/cef/cef.win64"
+		let helper = cef + "/steamwebhelper.exe"
+		let real = cef + "/steamwebhelper_real.exe"
+		guard fm.fileExists(atPath: helper), fm.fileExists(atPath: Paths.webhelperWrapper) else { return }
+		let size = (try? fm.attributesOfItem(atPath: helper)[.size] as? Int) ?? 0
+		// The real helper is ~10 MB, the wrapper well under 1 MB: only ever move a real helper aside.
+		if size > 2_000_000 {
+			try? fm.removeItem(atPath: real)
+			try? fm.moveItem(atPath: helper, toPath: real)
+			try? fm.copyItem(atPath: Paths.webhelperWrapper, toPath: helper)
+		} else if !fm.contentsEqual(atPath: helper, andPath: Paths.webhelperWrapper) {
+			try? fm.removeItem(atPath: helper)
+			try? fm.copyItem(atPath: Paths.webhelperWrapper, toPath: helper)
+		}
+	}
+
+	// MARK: NVAPI stub
+
+	/// Some 32-bit games (e.g. GTA IV) hang when nvapi.dll is missing; the stub answers "no NVIDIA GPU".
+	static func installNvapiStub() throws {
+		let dst = Paths.driveC + "/windows/syswow64/nvapi.dll"
+		try? FileManager.default.removeItem(atPath: dst)
+		try FileManager.default.copyItem(atPath: Paths.nvapiStub, toPath: dst)
+	}
+
+	// MARK: Idle-Wine reaper
+
+	static let reaperLabel = "io.github.wowodymyr.keplergames.wine-reaper"
+	static var reaperPlist: String { Paths.home + "/Library/LaunchAgents/\(reaperLabel).plist" }
+	static var reaperInstalled: Bool { FileManager.default.fileExists(atPath: reaperPlist) }
+
+	/// A LaunchAgent that stops Wine every time only Wine's own background processes are left.
+	static func installReaper() throws {
+		let plist: [String: Any] = [
+			"Label": reaperLabel,
+			"ProgramArguments": ["/bin/bash", Paths.reaperScript, Paths.wineBin, Paths.prefix, Paths.logs],
+			"StartInterval": 10,
+			"RunAtLoad": true,
+			"StandardOutPath": "/dev/null",
+			"StandardErrorPath": "/dev/null",
+		]
+		try FileManager.default.createDirectory(atPath: Paths.home + "/Library/LaunchAgents", withIntermediateDirectories: true)
+		let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+		uninstallReaper()
+		try data.write(to: URL(fileURLWithPath: reaperPlist))
+		_ = Shell.output("/bin/launchctl", ["bootstrap", "gui/\(getuid())", reaperPlist])
+	}
+
+	static func uninstallReaper() {
+		guard reaperInstalled else { return }
+		_ = Shell.output("/bin/launchctl", ["bootout", "gui/\(getuid())/\(reaperLabel)"])
+		try? FileManager.default.removeItem(atPath: reaperPlist)
+	}
+}

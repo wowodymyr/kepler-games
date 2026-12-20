@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Kepler Games @VERSION@</title>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="LICENSE" mime-type="text/plain"/>
+    <options customize="never" require-scripts="false" hostArchitectures="x86_64"/>
+    <domains enable_localSystem="true"/>
+    <volume-check>
+        <allowed-os-versions>
+            <os-version min="@MACOS_MIN@"/>
+        </allowed-os-versions>
+    </volume-check>
+    <choices-outline>
+        <line choice="default"/>
+    </choices-outline>
+    <choice id="default" title="Kepler Games">
+        <pkg-ref id="io.github.wowodymyr.keplergames"/>
+    </choice>
+    <pkg-ref id="io.github.wowodymyr.keplergames" version="@VERSION@" onConclusion="none">KeplerGames.pkg</pkg-ref>
+</installer-gui-script>
