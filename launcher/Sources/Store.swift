@@ -18,6 +18,7 @@ struct Game: Codable, Identifiable, Hashable {
 	var asyncShaders = true
 	var fastShaderCompile = true
 	var fl111 = true
+	var retina = true					// full Retina resolution (DPI-aware); off: scaled up from half
 	var extraEnv: [String: String] = [:]
 
 	init(id: String, name: String, exe: String) { self.id = id; self.name = name; self.exe = exe }
@@ -37,6 +38,7 @@ struct Game: Codable, Identifiable, Hashable {
 		asyncShaders = try c.decodeIfPresent(Bool.self, forKey: .asyncShaders) ?? true
 		fastShaderCompile = try c.decodeIfPresent(Bool.self, forKey: .fastShaderCompile) ?? true
 		fl111 = try c.decodeIfPresent(Bool.self, forKey: .fl111) ?? true
+		retina = try c.decodeIfPresent(Bool.self, forKey: .retina) ?? true
 		extraEnv = try c.decodeIfPresent([String: String].self, forKey: .extraEnv) ?? [:]
 	}
 
@@ -351,6 +353,7 @@ final class Store: ObservableObject {
 					try? await Task.sleep(nanoseconds: 10_000_000_000)
 				}
 			}
+			if Config.retina { await Wine.setRetina(forExe: g.exeName, on: g.retina, log: g.logPath) }
 			let env = await MainActor.run { self.environment(for: g) }
 			do {
 				try Shell.spawn(Paths.wine, [g.exeName] + Self.effectiveArgs(g), cwd: (g.exe as NSString).deletingLastPathComponent, env: env, log: g.logPath)

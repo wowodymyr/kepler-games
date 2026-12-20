@@ -121,6 +121,13 @@ enum Wine {
 		try macDriverWanted.write(toFile: macDriverStamp, atomically: true, encoding: .utf8)
 	}
 
+	/// Per program: DPI-aware (full Retina resolution) or not (Wine scales it up from half the
+	/// resolution: fewer pixels to draw, so more FPS). Keyed by exe name, like Wine looks it up.
+	static func setRetina(forExe exe: String, on: Bool, log: String) async {
+		_ = await run(["reg", "add", "HKCU\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers",
+					   "/v", exe.lowercased(), "/d", on ? "~ HIGHDPIAWARE" : "~ DPIUNAWARE", "/f"], log: log)
+	}
+
 	// MARK: Steam web helper
 
 	/// Steam's web helper is Chromium; under winemac its out-of-process GPU compositor leaves the

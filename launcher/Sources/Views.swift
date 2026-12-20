@@ -254,6 +254,19 @@ struct GameSettings: View {
 					Toggle("Use all CPU threads for compilation", isOn: $game.fastShaderCompile)
 						.help("All CPU threads for DXVK and MVK_CONFIG_SHOULD_MAXIMIZE_CONCURRENT_COMPILATION=1 in MoltenVK (off: 2 DXVK threads)")
 				}
+				if !game.isSteamClient {
+					Section {
+						Toggle("Retina resolution", isOn: $game.retina)
+							.disabled(!Config.retina)
+					} header: {
+						Text("Display")
+					} footer: {
+						Text(Config.retina
+							 ? "Off: the game sees half the resolution (1440×900 on a 2880×1800 screen) and macOS scales it up. Four times fewer pixels, so more FPS, but softer. Applies to every game with the same .exe name."
+							 : "Retina resolution is off for all programs in Kepler Games → Settings.")
+							.font(.caption).foregroundStyle(.secondary)
+					}
+				}
 				Section("Compatibility") {
 					Toggle("Vertical sync", isOn: $game.vsync)
 					Toggle("Direct3D 11.1 (needed by e.g. Scrap Mechanic)", isOn: $game.fl111)
