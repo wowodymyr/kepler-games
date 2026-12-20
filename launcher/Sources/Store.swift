@@ -142,9 +142,17 @@ final class Store: ObservableObject {
 			}
 			guard let appid = field("appid"), let name = field("name"), let dir = field("installdir"),
 				  field("StateFlags") == "4", appid != "228980" else { continue }
-			if games.contains(where: { $0.steamAppId == appid }) { continue }
 			let root = Paths.steamApps + "/common/" + dir
-			let launched = Self.steamLaunchedExe(appid: appid)
+			let launched = Self.steamLaunchedExe(appid: appid) ?? Self.goldSrcLaunch(appid: appid, root: root)
+			if let i = games.firstIndex(where: { $0.steamAppId == appid }) {
+				// Earlier imports could pick a dedicated server (hlds.exe and the like): repair those.
+				if Self.isServerExe(games[i].exe), let launched, !Self.isServerExe(launched.exe) {
+					games[i].exe = launched.exe
+					games[i].args = launched.args
+					added += 1
+				}
+				continue
+			}
 			guard let exe = launched?.exe ?? Self.guessExe(in: root, hint: dir) else { continue }
 			var g = Game(id: "steam-\(appid)", name: name, exe: exe)
 			g.steamAppId = appid
@@ -154,7 +162,21 @@ final class Store: ObservableObject {
 			added += 1
 		}
 		save()
-		if announce { status = added > 0 ? "Added from Steam: \(added)" : "No new installed Steam games" }
+		if announce { status = added > 0 ? "Added or fixed from Steam: \(added)" : "No new installed Steam games" }
+	}
+
+	/// GoldSrc games all live in the Half-Life folder and run as hl.exe with their mod folder.
+	static let goldSrcMods = ["10": "cstrike", "20": "tfc", "30": "dod", "40": "dmc", "50": "gearbox",
+							  "60": "ricochet", "70": "valve", "80": "czero", "130": "bshift"]
+	static func goldSrcLaunch(appid: String, root: String) -> (exe: String, args: [String])? {
+		guard let mod = goldSrcMods[appid], FileManager.default.fileExists(atPath: root + "/hl.exe") else { return nil }
+		return (root + "/hl.exe", appid == "70" ? [] : ["-game", mod])
+	}
+
+	static let serverExe = try! NSRegularExpression(pattern: "^(hlds|hltv|srcds|.*dedicated.*|.*server.*)\\.exe$", options: .caseInsensitive)
+	static func isServerExe(_ path: String) -> Bool {
+		let name = (path as NSString).lastPathComponent
+		return serverExe.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
 	}
 
 	/// The exe and arguments Steam itself last started for this app, from Steam's gameprocess_log.txt.
@@ -185,7 +207,7 @@ final class Store: ObservableObject {
 			if rel.components(separatedBy: "/").count > 3 { en.skipDescendants(); continue }
 			guard rel.lowercased().hasSuffix(".exe") else { continue }
 			let name = (rel as NSString).lastPathComponent
-			if skip.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil { continue }
+			if skip.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil || isServerExe(name) { continue }
 			let path = root + "/" + rel
 			let size = (try? fm.attributesOfItem(atPath: path)[.size] as? Int) ?? 0
 			candidates.append((path, size))
