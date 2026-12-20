@@ -10,7 +10,9 @@ enum Wine {
 		env["DYLD_FALLBACK_LIBRARY_PATH"] = Paths.dyldFallback
 		env["WINEPREFIX"] = Paths.prefix
 		env["WINEDEBUG"] = "-all"
-		env["WINEDLLOVERRIDES"] = "mscoree,mshtml=;winemenubuilder.exe=d;d3d8,d3d9,d3d10core,d3d11,dxgi=n,b"
+		// DXVK's overrides live in the prefix's registry, not here: an override in the environment
+		// would beat the per-program ones (Steam's web helper uses Wine's own D3D11).
+		env["WINEDLLOVERRIDES"] = "mscoree,mshtml=;winemenubuilder.exe=d"
 		env["VK_DRIVER_FILES"] = Paths.icd
 		// msync is always on: every process on the prefix's wineserver must agree on it.
 		env["WINEMSYNC"] = "1"
@@ -69,11 +71,13 @@ enum Wine {
 	// MARK: Display and keyboard
 
 	/// What the prefix's Mac driver settings should be, as written to its stamp file.
-	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl)" }
+	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl) webhelper=wined3d-vulkan" }
 	static var macDriverStamp: String { Paths.prefix + "/.kepler-mac-driver" }
 	static var macDriverIsCurrent: Bool { (try? String(contentsOfFile: macDriverStamp, encoding: .utf8)) == macDriverWanted }
 
-	/// Retina mode with 192 DPI (so Steam and other DPI-aware programs are sharp at 200%), and ⌘ as Ctrl.
+	/// Retina mode with 192 DPI (so Steam and other DPI-aware programs are sharp at 200%), ⌘ as Ctrl,
+	/// and Steam's web helper on Wine's own D3D11 over Vulkan: Chromium on DXVK flickers while
+	/// pages move, on ANGLE-Vulkan the window is black, and ANGLE-OpenGL cannot share contexts.
 	/// Wine reads these when a process starts: programs already running keep the old values.
 	static func applyMacDriverSettings(log: String) async throws {
 		let yn = { (on: Bool) in on ? "y" : "n" }
@@ -85,6 +89,14 @@ enum Wine {
 		"RetinaMode"="\(yn(Config.retina))"
 		"LeftCommandIsCtrl"="\(yn(Config.commandIsCtrl))"
 		"RightCommandIsCtrl"="\(yn(Config.commandIsCtrl))"
+
+		[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\steamwebhelper_real.exe\\DllOverrides]
+		"d3d10core"="builtin"
+		"d3d11"="builtin"
+		"dxgi"="builtin"
+
+		[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\steamwebhelper_real.exe\\Direct3D]
+		"renderer"="vulkan"
 
 		[HKEY_CURRENT_USER\\Control Panel\\Desktop]
 		"LogPixels"=dword:\(dpi)
@@ -133,7 +145,8 @@ enum Wine {
 			installWebhelperWrapper()
 			return
 		}
-		let running = { (pattern: String) in !Shell.output("/usr/bin/pgrep", ["-f", pattern]).isEmpty }
+		// Case-insensitive: after updating itself Steam restarts as "steam.exe".
+		let running = { (pattern: String) in !Shell.output("/usr/bin/pgrep", ["-if", pattern]).isEmpty }
 		// No -noverifyfiles: that flag makes the bootstrapper skip the download.
 		try Shell.spawn(Paths.wine, ["Steam.exe", "-cef-disable-sandbox", "-no-cef-sandbox"],
 						cwd: Paths.steamDir, env: baseEnvironment(), log: log)
@@ -153,6 +166,9 @@ enum Wine {
 		}
 		killServer()
 		await waitForServer(log: log)
+		// A Steam that was restarting while the server went down is left without a server and spins;
+		// nothing of this prefix should be running at this point.
+		_ = Shell.output("/usr/bin/pkill", ["-9", "-if", "\\\\Steam\\\\(steam\\.exe|bin\\\\cef)|steamservice\\.exe"])
 		installWebhelperWrapper()
 		guard let size = try? FileManager.default.attributesOfItem(atPath: helper)[.size] as? Int, size < 2_000_000 else {
 			throw SetupError("Steam's client was downloaded, but its web helper could not be replaced.")

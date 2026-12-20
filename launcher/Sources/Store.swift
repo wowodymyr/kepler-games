@@ -267,7 +267,7 @@ final class Store: ObservableObject {
 		}
 	}
 
-	var steamRunning: Bool { ProcessList.commandLines().contains("Steam.exe") }
+	var steamRunning: Bool { ProcessList.commandLines().localizedCaseInsensitiveContains("steam.exe") }
 
 	// Launching
 
@@ -348,7 +348,7 @@ final class Store: ObservableObject {
 		return isUnity && !choosesMode ? g.args + ["-screen-fullscreen", "1", "-window-mode", "borderless"] : g.args
 	}
 
-	nonisolated func isSteamUp() async -> Bool { ProcessList.commandLines().contains("Steam.exe") }
+	nonisolated func isSteamUp() async -> Bool { ProcessList.commandLines().localizedCaseInsensitiveContains("steam.exe") }
 
 	var steamClient: Game? { games.first { $0.isSteamClient } }
 

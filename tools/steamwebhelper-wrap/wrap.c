@@ -4,15 +4,18 @@
 // Chromium's child processes are started from steamwebhelper_real.exe directly.
 // Why: winemac cannot show a child window owned by another process, so the
 // out-of-process GPU/compositor leaves the Steam window black. --in-process-gpu
-// keeps the compositor inside the browser process.
+// keeps the compositor inside the browser process, which then draws on the GPU
+// (through Wine's own D3D11, set per program by Kepler Games; DXVK flickers here).
+// --disable-stack-profiler: Chromium's sampling profiler copies other threads'
+// stacks and faults on Wine's stack layout (crash in libcef, winedbg pops up).
 // No job object: Chromium under a Wine job object relaunches itself in a loop.
 // Instead it watches the Steam client and ends the real helper when Steam exits;
-// run-steam.sh also removes any orphans before starting Steam.
+// Kepler Games also removes any orphans before starting Steam.
 // Extra flags can be overridden with the STEAM_WEBHELPER_FLAGS environment variable.
 #include <windows.h>
 #include <wchar.h>
 
-static const wchar_t *k_default_flags = L"--in-process-gpu --disable-gpu --disable-gpu-compositing";
+static const wchar_t *k_default_flags = L"--in-process-gpu --disable-stack-profiler";
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, LPWSTR unused, int show) {
 	(void)inst; (void)prev; (void)unused; (void)show;
