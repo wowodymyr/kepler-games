@@ -68,6 +68,7 @@ final class SetupModel: ObservableObject {
 		return nil
 	}
 
+	var steamClientReady: Bool { FileManager.default.fileExists(atPath: chosenPath + "/drive_c/Program Files (x86)/Steam/steamui.dll") }
 	var steamInstalled: Bool { FileManager.default.fileExists(atPath: chosenPath + "/drive_c/Program Files (x86)/Steam/Steam.exe") }
 
 	// MARK: Installation
@@ -82,6 +83,9 @@ final class SetupModel: ObservableObject {
 		if installSteam && !steamInstalled {
 			tasks.append(SetupTask(id: "steam-dl", title: "Download Steam"))
 			tasks.append(SetupTask(id: "steam", title: "Install Steam"))
+		}
+		if (installSteam && !steamInstalled) || (steamInstalled && !steamClientReady) {
+			tasks.append(SetupTask(id: "steam-update", title: "Download the Steam client (about 250 MB)"))
 		}
 		if installNvapi { tasks.append(SetupTask(id: "nvapi", title: "Install the NVAPI stub")) }
 		tasks.append(SetupTask(id: "reaper", title: autoStop ? "Stop idle Wine automatically" : "Leave idle Wine running"))
@@ -122,6 +126,7 @@ final class SetupModel: ObservableObject {
 						throw SetupError("The Steam installer finished (exit status \(status)), but Steam.exe is missing.")
 					}
 				}
+				try await run("steam-update") { try await Wine.bootstrapSteam(log: self.log) }
 				try await run("nvapi") { try Wine.installNvapiStub() }
 				try await run("reaper") {
 					if self.autoStop { try Wine.installReaper() } else { Wine.uninstallReaper() }
@@ -347,7 +352,7 @@ private struct OptionsStep: View {
 					.disabled(true)
 			} else {
 				option(isOn: $model.installSteam, title: "Steam",
-					   detail: "Downloads the Steam installer from Valve. Kepler Games patches Steam's web helper so the Steam window is not black under Wine. Steam updates itself on first start (about 300 MB).")
+					   detail: "Downloads the Steam installer from Valve. Kepler Games patches Steam's web helper so the Steam window is not black under Wine. The assistant then starts Steam once to download its client (about 250 MB) and closes it again.")
 			}
 			option(isOn: $model.installNvapi, title: "NVAPI stub",
 				   detail: "For 32-bit games that hang without nvapi.dll, such as GTA IV. It reports that there is no NVIDIA GPU.")
@@ -404,7 +409,7 @@ private struct DoneStep: View {
 		VStack(alignment: .leading, spacing: 14) {
 			Label("Kepler Games is ready.", systemImage: "checkmark.seal.fill").font(.headline).foregroundStyle(.green)
 			if FileManager.default.fileExists(atPath: Paths.steamExe) {
-				Text("Open Steam to sign in and install games. The first start takes a few minutes while Steam updates itself. Installed Steam games are added with the Import from Steam button in the toolbar.")
+				Text("Open Steam to sign in and install games. Installed Steam games are added with the Import from Steam button in the toolbar.")
 					.fixedSize(horizontal: false, vertical: true)
 			}
 			Text("To add any other Windows program, copy it into the prefix's drive_c folder and use the + button.")

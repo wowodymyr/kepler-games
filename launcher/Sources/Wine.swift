@@ -89,6 +89,42 @@ enum Wine {
 		}
 	}
 
+	/// Starts Steam once so its bootstrapper downloads the client, waits until the client is up
+	/// (its web helper is running), closes it again and puts the web helper wrapper in place.
+	/// Without this the first start fails with "failed to load steamui.dll" under -noverifyfiles,
+	/// and the first window would be black because the wrapper can only replace a helper that exists.
+	static func bootstrapSteam(log: String) async throws {
+		let helper = Paths.steamDir + "/bin/cef/cef.win64/steamwebhelper.exe"
+		if Paths.steamClientReady && FileManager.default.fileExists(atPath: helper) {
+			installWebhelperWrapper()
+			return
+		}
+		let running = { (pattern: String) in !Shell.output("/usr/bin/pgrep", ["-f", pattern]).isEmpty }
+		// No -noverifyfiles: that flag makes the bootstrapper skip the download.
+		try Shell.spawn(Paths.wine, ["Steam.exe", "-cef-disable-sandbox", "-no-cef-sandbox"],
+						cwd: Paths.steamDir, env: baseEnvironment(), log: log)
+		let deadline = Date().addingTimeInterval(30 * 60)
+		while !(Paths.steamClientReady && running("steamwebhelper")) {
+			if Date() > deadline {
+				killServer()
+				throw SetupError("Steam did not finish downloading its client in 30 minutes. Steam's own log is in the prefix at Program Files (x86)/Steam/logs/bootstrap_log.txt.")
+			}
+			try await Task.sleep(nanoseconds: 3_000_000_000)
+		}
+		// Let the client settle, then ask it to quit; force it if it does not within a minute.
+		try await Task.sleep(nanoseconds: 10_000_000_000)
+		_ = await run(["Steam.exe", "-shutdown"], cwd: Paths.steamDir, log: log)
+		for _ in 0..<30 where running("Steam\\.exe") || running("steamwebhelper") {
+			try await Task.sleep(nanoseconds: 2_000_000_000)
+		}
+		killServer()
+		await waitForServer(log: log)
+		installWebhelperWrapper()
+		guard let size = try? FileManager.default.attributesOfItem(atPath: helper)[.size] as? Int, size < 2_000_000 else {
+			throw SetupError("Steam's client was downloaded, but its web helper could not be replaced.")
+		}
+	}
+
 	// MARK: NVAPI stub
 
 	/// Some 32-bit games (e.g. GTA IV) hang when nvapi.dll is missing; the stub answers "no NVIDIA GPU".

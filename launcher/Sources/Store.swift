@@ -352,7 +352,10 @@ final class Store: ObservableObject {
 		if !steamRunning { _ = Shell.output("/usr/bin/pkill", ["-f", "steamwebhelper_real"]) }
 		Wine.installWebhelperWrapper()
 		let env = environment(for: g)
-		let args = ["Steam.exe", "-cef-disable-sandbox", "-no-cef-sandbox", "-noverifyfiles"] + extraArgs
+		// -noverifyfiles keeps Steam from restoring its own web helper over the wrapper, but it also
+		// stops the bootstrapper from downloading a missing client, so leave it out until there is one.
+		let verify = Paths.steamClientReady ? ["-noverifyfiles"] : []
+		let args = ["Steam.exe", "-cef-disable-sandbox", "-no-cef-sandbox"] + verify + extraArgs
 		do {
 			try Shell.spawn(Paths.wine, args, cwd: Paths.steamDir, env: env, log: Paths.logs + "/steam.log")
 		} catch {

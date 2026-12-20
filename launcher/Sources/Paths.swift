@@ -34,6 +34,8 @@ enum Paths {
 	static var driveC: String { prefix + "/drive_c" }
 	static var steamDir: String { driveC + "/Program Files (x86)/Steam" }
 	static var steamExe: String { steamDir + "/Steam.exe" }
+	/// The installer only puts Steam's bootstrapper in place; the client (steamui.dll and the rest) comes on first start.
+	static var steamClientReady: Bool { FileManager.default.fileExists(atPath: steamDir + "/steamui.dll") }
 	static var steamApps: String { steamDir + "/steamapps" }
 
 	static func isPrefix(_ path: String) -> Bool {
