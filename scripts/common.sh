@@ -21,7 +21,10 @@ export PATH="$TOOLS/bin:$CACHE/venv/bin:$TOOLS/llvm-mingw/bin:/usr/bin:/bin:/usr
 export PKG_CONFIG_PATH="$DEPS/lib/pkgconfig"
 export PKG_CONFIG_LIBDIR="$DEPS/lib/pkgconfig"
 
-MACOS_CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=$MACOS_MIN"
+# Source paths end up in binaries (__FILE__, assert and debug strings): map the checkout, under both
+# its own name and its resolved one, to a fixed name so no builder's home folder is shipped.
+PREFIX_MAP="-ffile-prefix-map=$ROOT=/kepler-games -ffile-prefix-map=$(cd "$ROOT" && pwd -P)=/kepler-games"
+MACOS_CFLAGS="-O2 -arch x86_64 -mmacosx-version-min=$MACOS_MIN $PREFIX_MAP"
 
 mkdir -p "$CACHE/src" "$WORK" "$DEPS" "$STAGE" "$TOOLS/bin"
 

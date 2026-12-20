@@ -16,9 +16,10 @@ autotools() { # NAME DIR configure-args...
 
 autotools gmp-6.3.0.tar.xz gmp --enable-cxx=no --with-pic
 autotools nettle-3.10.2.tar.gz nettle --disable-documentation --disable-openssl
-autotools gnutls-3.8.14.tar.xz gnutls --with-included-libtasn1 --with-included-unistring --without-p11-kit \
+autotools libtasn1-4.21.0.tar.gz libtasn1 --disable-doc
+autotools gnutls-3.8.14.tar.xz gnutls --sysconfdir=/etc --with-included-unistring --without-p11-kit \
 	--without-idn --without-zlib --without-brotli --without-zstd --without-tpm --without-tpm2 \
-	--disable-doc --disable-tests --disable-tools --disable-cxx --disable-nls --disable-guile
+	--disable-doc --disable-tests --disable-tools --disable-cxx --disable-nls
 autotools freetype-2.15.0.tar.xz freetype --without-png --without-harfbuzz --without-brotli --without-bzip2 --with-zlib=yes
 autotools SDL2-2.32.10.tar.gz SDL2 --disable-video-x11 --disable-video-opengles --disable-render-metal
 
@@ -29,7 +30,7 @@ cmake --install "$WORK/vulkan-headers/build" >/dev/null
 unpack Vulkan-Loader-vulkan-sdk-1.4.370.0.tar.gz vulkan-loader
 cmake -S "$WORK/vulkan-loader" -B "$WORK/vulkan-loader/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
 	-DCMAKE_INSTALL_PREFIX="$DEPS" -DCMAKE_PREFIX_PATH="$DEPS" -DCMAKE_OSX_ARCHITECTURES=x86_64 \
-	-DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOS_MIN" -DBUILD_TESTS=OFF -DUPDATE_DEPS=OFF >/dev/null
+	-DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOS_MIN" -DSYSCONFDIR=/usr/local/etc -DBUILD_TESTS=OFF -DUPDATE_DEPS=OFF >/dev/null
 cmake --build "$WORK/vulkan-loader/build" -j "$JOBS" >/dev/null
 cmake --install "$WORK/vulkan-loader/build" >/dev/null
 

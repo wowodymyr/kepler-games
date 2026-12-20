@@ -56,7 +56,7 @@ Stages can be run alone (`./build.sh wine`), finished stages are skipped
 | Stage | What it builds |
 |---|---|
 | `toolchain` | meson, ninja, cmake, llvm-mingw, bison, pkgconf, glslang |
-| `deps` | gnutls, nettle, gmp, freetype, SDL2, Vulkan loader for macOS 12 |
+| `deps` | gnutls, libtasn1, nettle, gmp, freetype, SDL2, Vulkan loader for macOS 12 |
 | `wine` | `external/kepler-wine` |
 | `moltenvk` | `external/kepler-moltenvk` (and its SPIRV-Cross) |
 | `dxvk` | `external/kepler-dxvk`, 64- and 32-bit |
