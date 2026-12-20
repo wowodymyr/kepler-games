@@ -71,13 +71,14 @@ enum Wine {
 	// MARK: Display and keyboard
 
 	/// What the prefix's Mac driver settings should be, as written to its stamp file.
-	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl) webhelper=wined3d-vulkan" }
+	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl) webhelper=wined3d-gl" }
 	static var macDriverStamp: String { Paths.prefix + "/.kepler-mac-driver" }
 	static var macDriverIsCurrent: Bool { (try? String(contentsOfFile: macDriverStamp, encoding: .utf8)) == macDriverWanted }
 
 	/// Retina mode with 192 DPI (so Steam and other DPI-aware programs are sharp at 200%), ⌘ as Ctrl,
-	/// and Steam's web helper on Wine's own D3D11 over Vulkan: Chromium on DXVK flickers while
-	/// pages move, on ANGLE-Vulkan the window is black, and ANGLE-OpenGL cannot share contexts.
+	/// and Steam's web helper on Wine's own D3D11 over OpenGL: Chromium on DXVK flickers while
+	/// pages move, on ANGLE-Vulkan the window is black, ANGLE-OpenGL cannot share contexts,
+	/// and wined3d's OpenGL renderer was preferred over its Vulkan one in testing.
 	/// Wine reads these when a process starts: programs already running keep the old values.
 	static func applyMacDriverSettings(log: String) async throws {
 		let yn = { (on: Bool) in on ? "y" : "n" }
@@ -96,7 +97,7 @@ enum Wine {
 		"dxgi"="builtin"
 
 		[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\steamwebhelper_real.exe\\Direct3D]
-		"renderer"="vulkan"
+		"renderer"="gl"
 
 		[HKEY_CURRENT_USER\\Control Panel\\Desktop]
 		"LogPixels"=dword:\(dpi)
