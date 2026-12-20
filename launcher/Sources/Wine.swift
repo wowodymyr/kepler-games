@@ -71,7 +71,7 @@ enum Wine {
 	// MARK: Display and keyboard
 
 	/// What the prefix's Mac driver settings should be, as written to its stamp file.
-	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl) webhelper=wined3d-gl" }
+	static var macDriverWanted: String { "retina=\(Config.retina) commandIsCtrl=\(Config.commandIsCtrl) webhelper=wined3d-gl dpiAware=\(Config.retina)" }
 	static var macDriverStamp: String { Paths.prefix + "/.kepler-mac-driver" }
 	static var macDriverIsCurrent: Bool { (try? String(contentsOfFile: macDriverStamp, encoding: .utf8)) == macDriverWanted }
 
@@ -83,6 +83,11 @@ enum Wine {
 	static func applyMacDriverSettings(log: String) async throws {
 		let yn = { (on: Bool) in on ? "y" : "n" }
 		let dpi = Config.retina ? "000000c0" : "00000060"
+		// Wine scales programs that do not declare DPI awareness, like Windows does: at 192 DPI they
+		// would see a 1440×900 screen and be stretched. Declaring every program DPI-aware (Wine reads
+		// the Layers key's default value for all programs) gives games the full Retina resolution;
+		// old programs that cannot scale themselves draw small instead of blurry.
+		let compat = Config.retina ? "@=\"~ HIGHDPIAWARE\"" : "@=-"
 		let reg = """
 		Windows Registry Editor Version 5.00
 
@@ -98,6 +103,9 @@ enum Wine {
 
 		[HKEY_CURRENT_USER\\Software\\Wine\\AppDefaults\\steamwebhelper_real.exe\\Direct3D]
 		"renderer"="gl"
+
+		[HKEY_CURRENT_USER\\Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers]
+		\(compat)
 
 		[HKEY_CURRENT_USER\\Control Panel\\Desktop]
 		"LogPixels"=dword:\(dpi)
