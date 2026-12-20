@@ -15,7 +15,7 @@ Kepler Games is a launcher with everything it needs built in:
 - A setup assistant that creates the Wine prefix, installs DXVK and Steam, and
   patches Steam's web helper so the Steam window is not black under Wine.
 
-Requires **macOS 12 or later** on an Intel Mac. Other GPUs work too, but the fixes
+Requires **macOS 12 or later** on an Intel Mac. It is only tested on a GT 750M; other GPUs may work, but the fixes
 target Kepler.
 
 ## Install
