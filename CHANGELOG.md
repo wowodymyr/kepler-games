@@ -7,11 +7,13 @@
   install used to fail with "failed to load steamui.dll", because the installer only
   puts the bootstrapper in place and the launcher started Steam with `-noverifyfiles`,
   which skips the download.
-- Steam's window is drawn on the GPU instead of the CPU: scrolling the store and
-  library no longer takes about three CPU cores. Chromium's Direct3D 11 goes
-  through Wine's own D3D11 on OpenGL for the web helper only; games stay on DXVK.
-  (DXVK makes pages flicker while they scroll here; ANGLE on Vulkan gives a black
-  window and ANGLE on OpenGL does not start.)
+- Steam's web helper is no longer started with the GPU switched off, and uses Wine's
+  own Direct3D 11 (on OpenGL) instead of DXVK; games stay on DXVK. Steam still
+  draws its window on the CPU, though: it detects a problem with this setup and turns
+  GPU acceleration off by itself ("Disabled/RuntimeDetect" in Steam's
+  `logs/webhelper_gpu.txt`). On DXVK the GPU does work and scrolling uses about a
+  quarter of the CPU, but pages flicker while they move, so that is not the default
+  yet.
 - Fixed a recurring crash of Steam's web helper in `libcef.dll` that brought up the
   Wine debugger and made Steam stutter: Chromium's stack sampling profiler is turned
   off (`--disable-stack-profiler`).
